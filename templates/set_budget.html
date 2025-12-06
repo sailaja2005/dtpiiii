@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+
+{% block title %}Set Budget - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-calculator me-2"></i>Set Monthly Budget
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('set_budget') }}" id="budgetForm">
+                    <div class="row mb-4">
+                        <div class="col-md-8 mx-auto">
+                            <!-- Budget Allocation -->
+                            <div class="mb-4">
+                                <h5 class="mb-3">Budget Allocation by Category</h5>
+                                
+                                <div class="mb-3">
+                                    <label for="food_budget" class="form-label">
+                                        <i class="fas fa-utensils text-primary me-2"></i>Food & Dining
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₹</span>
+                                        <input type="number" 
+                                               class="form-control" 
+                                               id="food_budget" 
+                                               name="food_budget"
+                                               value="{{ budget.food_budget }}" 
+                                               min="0" 
+                                               step="0.01" 
+                                               required>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="travel_budget" class="form-label">
+                                        <i class="fas fa-car text-success me-2"></i>Travel & Transportation
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₹</span>
+                                        <input type="number" 
+                                               class="form-control" 
+                                               id="travel_budget" 
+                                               name="travel_budget"
+                                               value="{{ budget.travel_budget }}" 
+                                               min="0" 
+                                               step="0.01" 
+                                               required>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="shopping_budget" class="form-label">
+                                        <i class="fas fa-shopping-bag text-warning me-2"></i>Shopping
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₹</span>
+                                        <input type="number" 
+                                               class="form-control" 
+                                               id="shopping_budget" 
+                                               name="shopping_budget"
+                                               value="{{ budget.shopping_budget }}" 
+                                               min="0" 
+                                               step="0.01" 
+                                               required>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="bills_budget" class="form-label">
+                                        <i class="fas fa-file-invoice-dollar text-danger me-2"></i>Bills & Utilities
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₹</span>
+                                        <input type="number" 
+                                               class="form-control" 
+                                               id="bills_budget" 
+                                               name="bills_budget"
+                                               value="{{ budget.bills_budget }}" 
+                                               min="0" 
+                                               step="0.01" 
+                                               required>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="others_budget" class="form-label">
+                                        <i class="fas fa-ellipsis-h text-secondary me-2"></i>Others
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text">₹</span>
+                                        <input type="number" 
+                                               class="form-control" 
+                                               id="others_budget" 
+                                               name="others_budget"
+                                               value="{{ budget.others_budget }}" 
+                                               min="0" 
+                                               step="0.01" 
+                                               required>
+                                    </div>
+                                </div>
+                                
+                                <div class="alert alert-info">
+                                    <div class="d-flex justify-content-between">
+                                        <span>Total Budget:</span>
+                                        <strong id="total-budget">₹0.00</strong>
+                                    </div>
+                                </div>
+                                
+                                <div class="alert alert-info">
+                                    <div class="d-flex justify-content-between">
+                                        <span>Total Allocated:</span>
+                                        <strong id="total-allocated">80%</strong>
+                                    </div>
+                                    <div class="progress mt-2" style="height: 5px;">
+                                        <div class="progress-bar bg-success" role="progressbar" style="width: 80%" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <small class="text-muted">
+                                        <i class="fas fa-info-circle me-1"></i> 
+                                        Adjust the percentages to total 100%
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary me-md-2">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Save Budget
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Budget Tips -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-lightbulb me-2"></i>Budgeting Tips
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="d-flex mb-3">
+                            <div class="flex-shrink-0 me-3 text-primary">
+                                <i class="fas fa-piggy-bank fa-2x"></i>
+                            </div>
+                            <div>
+                                <h6>50/30/20 Rule</h6>
+                                <p class="small mb-0">
+                                    Allocate 50% to needs, 30% to wants, and 20% to savings and debt repayment.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex mb-3">
+                            <div class="flex-shrink-0 me-3 text-success">
+                                <i class="fas fa-chart-line fa-2x"></i>
+                            </div>
+                            <div>
+                                <h6>Track Regularly</h6>
+                                <p class="small mb-0">
+                                    Review your spending weekly to stay on track with your budget.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex">
+                            <div class="flex-shrink-0 me-3 text-warning">
+                                <i class="fas fa-tags fa-2x"></i>
+                            </div>
+                            <div>
+                                <h6>Be Realistic</h6>
+                                <p class="small mb-0">
+                                    Set achievable budget goals based on your actual spending habits.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="d-flex">
+                            <div class="flex-shrink-0 me-3 text-info">
+                                <i class="fas fa-bullseye fa-2x"></i>
+                            </div>
+                            <div>
+                                <h6>Set Goals</h6>
+                                <p class="small mb-0">
+                                    Define clear financial goals to stay motivated with your budget.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const budgetInputs = document.querySelectorAll('input[type="number"][name$="_budget"]');
+    const totalBudgetDisplay = document.getElementById('total-budget');
+    
+    // Update total budget when any input changes
+    budgetInputs.forEach(input => {
+        input.addEventListener('input', updateTotalBudget);
+    });
+    
+    // Initialize total budget
+    updateTotalBudget();
+    
+    function updateTotalBudget() {
+        let total = 0;
+        budgetInputs.forEach(input => {
+            total += parseFloat(input.value) || 0;
+        });
+        totalBudgetDisplay.textContent = '₹' + total.toFixed(2);
+    }
+    
+    // Form validation
+    const form = document.getElementById('budgetForm');
+    form.addEventListener('submit', function(e) {
+        // Show loading state
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalBtnText = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Saving...';
+    });
+});
+</script>
+{% endblock %}

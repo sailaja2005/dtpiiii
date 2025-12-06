@@ -1,0 +1,874 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2><i class="fas fa-tachometer-alt me-2"></i>Dashboard</h2>
+        <p class="text-muted">Welcome to your personal expense dashboard</p>
+    </div>
+    <div class="col-md-4 text-end">
+        <button class="btn btn-primary" id="refreshPredictionsBtn">
+            <i class="fas fa-sync-alt me-2"></i>Refresh Predictions
+        </button>
+    </div>
+</div>
+
+<!-- Monthly Budget Input -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-4">
+                        <label for="monthlyBudgetInput" class="form-label mb-0">
+                            <i class="fas fa-calculator me-2"></i>Enter Monthly Budget
+                        </label>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" class="form-control" id="monthlyBudgetInput" 
+                                   value="{{ budget_amount }}" step="100" min="0" 
+                                   placeholder="Enter monthly budget">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <button class="btn btn-success w-100" id="saveBudgetBtn">
+                            <i class="fas fa-save me-2"></i>Save Budget
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Overspending Alert removed -->
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card bg-primary text-white h-100">
+            <div class="card-body">
+                <h5 class="card-title">Total Spent This Month</h5>
+                <h2 class="display-6">₹{{ "%.2f"|format(total_spent) }}</h2>
+                <p class="card-text">Out of ₹{{ "%.2f"|format(budget_amount) }} budget</p>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <i class="fas fa-wallet fa-3x opacity-25 float-end"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card bg-success text-white h-100">
+            <div class="card-body">
+                <h5 class="card-title">Remaining Budget</h5>
+                <h2 class="display-6">₹{{ "%.2f"|format(remaining_budget) }}</h2>
+                <p class="card-text">{{ ((remaining_budget / budget_amount) * 100)|round(1) if budget_amount > 0 else 0 }}% of budget left</p>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <i class="fas fa-piggy-bank fa-3x opacity-25 float-end"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-3">
+        <div class="card bg-info text-white h-100">
+            <div class="card-body">
+                <h5 class="card-title">Daily Average</h5>
+                <h2 class="display-6">₹{{ "%.2f"|format(total_spent / current_date.day) }}</h2>
+                <p class="card-text">Based on {{ current_date.day }} days</p>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <i class="fas fa-chart-line fa-3x opacity-25 float-end"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Prediction Card -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Spending Prediction</h5>
+                <button class="btn btn-sm btn-outline-primary" id="refreshPredictionBtn">
+                    <i class="fas fa-sync-alt me-1"></i>Refresh
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="text-center" id="predictionLoading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Analyzing your spending patterns...</p>
+                </div>
+                <div id="predictionContent" style="display: none;">
+                    <div class="row">
+                        <div class="col-md-4 text-center">
+                            <h4>Next Month's Prediction</h4>
+                            <h2 class="text-primary" id="predictionAmount">-</h2>
+                            <p class="text-muted">Based on your recent spending</p>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <h4>Risk Level</h4>
+                            <h2><span class="badge bg-warning" id="riskLevel">-</span></h2>
+                            <p class="text-muted">Variability in your spending</p>
+                        </div>
+                        <div class="col-md-4">
+                            <h5 class="text-center">Recommendations</h5>
+                            <ul id="adviceList" class="list-unstyled"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <!-- Category Distribution -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="card-title mb-0">Category Distribution</h5>
+        </div>
+        <div class="card-body" style="height: 250px;">
+            <canvas id="categoryChart"></canvas>
+        </div>
+    </div>
+    
+    <!-- Monthly Trends -->
+    <div class="col-md-6 mb-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Monthly Spending Trend</h5>
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="toggleChartView">
+                        <i class="fas fa-exchange-alt me-1"></i> Toggle View
+                    </button>
+                </div>
+            </div>
+            <div class="card-body" style="height: 250px;">
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Transactions -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">Recent Transactions</h5>
+        <a href="{{ url_for('add_expense') }}" class="btn btn-primary btn-sm">
+            <i class="fas fa-plus me-1"></i> Add Expense
+        </a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th class="text-end">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for expense in recent_expenses %}
+                    <tr>
+                        <td>{{ expense.date.strftime('%b %d, %Y') }}</td>
+                        <td>
+                            <span class="badge bg-{{ 'primary' if expense.category == 'Food' else 'success' if expense.category == 'Travel' else 'info' if expense.category == 'Shopping' else 'warning' if expense.category == 'Bills' else 'secondary' }}">
+                                {{ expense.category }}
+                            </span>
+                        </td>
+                        <td>{{ expense.description or 'No description' }}</td>
+                        <td class="text-end fw-bold">₹{{ "%.2f"|format(expense.amount) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center py-4 text-muted">
+                            <i class="fas fa-info-circle me-2"></i> No expenses recorded yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-transparent">
+        <a href="#" class="btn btn-link p-0">View All Transactions</a>
+    </div>
+</div>
+
+<!-- Financial Advice -->
+<div class="card border-primary">
+    <div class="card-header bg-primary text-white">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-lightbulb me-2"></i>Financial Advice
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-12">
+                <button class="btn btn-outline-primary w-100 mb-3" id="getAdviceBtn">
+                    <i class="fas fa-magic me-2"></i>Get Personalized Advice
+                </button>
+                <div id="llmAdviceCard"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialize charts
+function initCharts() {
+    // Monthly spending chart
+    const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+    const monthlyChart = new Chart(monthlyCtx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [{
+                label: 'Monthly Spending',
+                data: [],
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 2,
+                tension: 0.3,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    titleFont: {
+                        size: 12
+                    },
+                    bodyFont: {
+                        size: 12
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        color: 'rgba(0, 0, 0, 0.05)'
+                    },
+                    ticks: {
+                        font: {
+                            size: 10
+                        }
+                    }
+                },
+                x: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        font: {
+                            size: 10
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // Category distribution chart
+    const categoryCtx = document.getElementById('categoryChart');
+    if (categoryCtx) {
+        console.log('Initializing category chart...');
+        
+        // Default empty data
+        const defaultData = {
+            labels: ['No Data'],
+            datasets: [{
+                data: [1],
+                backgroundColor: ['#dddfeb'],
+                borderWidth: 0,
+                spacing: 3
+            }]
+        };
+
+        // Chart configuration
+        const chartConfig = {
+            type: 'doughnut',
+            data: defaultData,
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            boxWidth: 10,
+                            padding: 10,
+                            font: {
+                                size: 10
+                            }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        titleFont: {
+                            size: 11
+                        },
+                        bodyFont: {
+                            size: 11
+                        },
+                        padding: 8,
+                        callbacks: {
+                            label: function(context) {
+                                const label = context.label || '';
+                                const value = context.raw || 0;
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const percentage = Math.round((value / total) * 100);
+                                return `${label}: ₹${value.toFixed(2)} (${percentage}%)`;
+                            }
+                        }
+                    }
+                },
+                cutout: '65%',
+                animation: {
+                    animateScale: true,
+                    animateRotate: true
+                }
+            }
+        };
+
+        // Initialize or reuse the chart
+        const existingChart = Chart.getChart(categoryCtx);
+        window.categoryChart = existingChart ? existingChart : new Chart(categoryCtx, chartConfig);
+        console.log('Category chart initialized');
+
+        // Load chart data
+        loadChartData(monthlyChart, window.categoryChart);
+    }
+}
+
+// Load chart data
+function loadChartData(monthlyChart, categoryChart) {
+    console.log('Loading chart data...');
+    
+    // Load monthly chart data
+    fetch("{{ url_for('api_chart_data') }}")
+        .then(response => {
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            return response.json();
+        })
+        .then(data => {
+            console.log('Monthly chart data:', data);
+            if (monthlyChart && data && data.months) {
+                monthlyChart.data.labels = data.months || [];
+                monthlyChart.data.datasets[0].data = data.amounts || [];
+                monthlyChart.update();
+            }
+        })
+        .catch(error => {
+            console.error('Error loading monthly chart data:', error);
+        });
+    
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const startStr = fmt(monthStart);
+    const endStr = fmt(monthEnd);
+
+    fetch(`{{ url_for('api_expenses') }}?per_page=1000&start_date=${startStr}&end_date=${endStr}`)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (!categoryChart) {
+                console.error('Category chart not initialized');
+                return;
+            }
+
+            const totals = {};
+            const items = Array.isArray(data.items) ? data.items : [];
+            for (const e of items) {
+                const cat = e.category || 'Uncategorized';
+                const amt = parseFloat(e.amount) || 0;
+                totals[cat] = (totals[cat] || 0) + amt;
+            }
+
+            const labels = Object.keys(totals);
+            const values = labels.map(k => Math.round((totals[k] + Number.EPSILON) * 100) / 100);
+
+            const backgroundColors = [
+                '#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b',
+                '#5a5c69', '#858796', '#3a3b45', '#1a1a1a', '#6f42c1',
+                '#20c9a6', '#6610f2', '#6f42c1', '#fd7e14'
+            ];
+
+            categoryChart.data.labels = labels.length > 0 ? labels : ['No Data'];
+            categoryChart.data.datasets = [{
+                data: values.length > 0 ? values : [1],
+                backgroundColor: values.length > 0
+                    ? backgroundColors.slice(0, Math.min(values.length, backgroundColors.length))
+                    : ['#dddfeb'],
+                borderWidth: 0,
+                spacing: 3
+            }];
+
+            categoryChart.update();
+            console.log('Category chart updated');
+        })
+        .catch(error => {
+            console.error('Error loading category chart data:', error);
+            if (categoryChart) {
+                categoryChart.data.labels = ['Error loading data'];
+                categoryChart.data.datasets = [{
+                    data: [1],
+                    backgroundColor: ['#e74a3b'],
+                    borderWidth: 0,
+                    spacing: 3
+                }];
+                categoryChart.update();
+            }
+        });
+}
+
+// Toggle between bar and line chart
+let isBarChart = true;
+document.getElementById('toggleChartView').addEventListener('click', function() {
+    const chartType = isBarChart ? 'line' : 'bar';
+    monthlyChart.destroy();
+    
+    monthlyChart = new Chart(monthlyCtx, {
+        type: chartType,
+        data: monthlyChart.data,
+        options: monthlyChart.options
+    });
+    
+    isBarChart = !isBarChart;
+    this.innerHTML = isBarChart ? 
+        '<i class="fas fa-exchange-alt me-1"></i> Toggle View' : 
+        '<i class="fas fa-exchange-alt me-1"></i> Toggle View';
+});
+
+// Initialize charts when the page loads
+document.addEventListener('DOMContentLoaded', function() {
+    initCharts();
+    loadPredictionData();
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    initCharts();
+});
+
+function loadPredictionData() {
+    const loading = document.getElementById('predictionLoading');
+    const content = document.getElementById('predictionContent');
+    if (!loading || !content) return;
+    loading.style.display = 'block';
+    content.style.display = 'none';
+    fetch("{{ url_for('predict') }}")
+        .then(response => {
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+            return response.json();
+        })
+        .then(data => {
+            if (!data.success) throw new Error(data.message || 'Prediction failed');
+            const riskElement = document.getElementById('riskLevel');
+            const riskLevel = data.risk_level || 'Medium';
+            riskElement.textContent = riskLevel;
+            const riskLower = riskLevel.toLowerCase();
+            riskElement.className = 'badge ' + (riskLower === 'high' ? 'bg-danger' : riskLower === 'medium' ? 'bg-warning' : 'bg-success');
+            const predictionElement = document.getElementById('predictionAmount');
+            const forecast = data.next_month_forecast || data.prediction || 0;
+            predictionElement.textContent = '₹' + (typeof forecast === 'number' ? forecast.toFixed(2) : '0.00');
+            const adviceList = document.getElementById('adviceList');
+            if (data.advice && Array.isArray(data.advice)) {
+                adviceList.innerHTML = data.advice.map(advice => `<li><i class="fas fa-check-circle text-success me-2"></i>${advice}</li>`).join('');
+            } else if (data.using_fallback) {
+                adviceList.innerHTML = '<li><i class="fas fa-info-circle text-info me-2"></i>Using basic prediction model until enough data is collected.</li>';
+            } else {
+                adviceList.innerHTML = '<li><i class="fas fa-info-circle text-info me-2"></i>No specific advice available at this time.</li>';
+            }
+            loading.style.display = 'none';
+            content.style.display = 'block';
+        })
+        .catch(error => {
+            console.warn('Prediction error:', error);
+            loading.innerHTML = `<div class="alert alert-info mb-0"><i class=\"fas fa-info-circle me-2\"></i>Using basic prediction model until enough data is collected.</div>`;
+        });
+}
+
+const refreshPredictionsBtn = document.getElementById('refreshPredictionsBtn');
+const refreshPredictionBtn = document.getElementById('refreshPredictionBtn');
+if (refreshPredictionsBtn) {
+    refreshPredictionsBtn.addEventListener('click', function() { refreshAllPredictions(); });
+}
+if (refreshPredictionBtn) {
+    refreshPredictionBtn.addEventListener('click', function() { loadPredictionData(); });
+}
+
+function refreshAllPredictions() {
+    fetch('/api/hard-refresh', { method: 'POST', headers: {'Content-Type': 'application/json'} })
+        .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+        .then(resetData => {
+            if (resetData && resetData.success) {
+                try { clearCharts(); } catch(e){}
+                try { updateAllDashboardCards({ total_spent: 0, budget_amount: resetData.budget_amount || 0, remaining_budget: resetData.budget_amount || 0, daily_average: 0, category_data: [], trend_data: [] }); } catch(e){}
+                const adviceList = document.getElementById('adviceList');
+                if (adviceList) adviceList.innerHTML = '';
+                const adviceCard = document.getElementById('llmAdviceCard');
+                if (adviceCard) adviceCard.innerHTML = '';
+                document.getElementById('predictionContent').style.display = 'none';
+                document.getElementById('predictionLoading').style.display = 'none';
+            }
+        })
+        .catch(err => console.error('Error resetting data:', err));
+}
+
+// Toast notification function
+function showToast(title, message, type = 'success') {
+    const toastEl = document.getElementById('toastNotification');
+    const toastTitle = document.getElementById('toastTitle');
+    const toastMessage = document.getElementById('toastMessage');
+    const toastIcon = document.getElementById('toastIcon');
+    
+    toastTitle.textContent = title;
+    toastMessage.textContent = message;
+    
+    const icons = {
+        'success': 'fa-check-circle text-success',
+        'error': 'fa-exclamation-circle text-danger',
+        'warning': 'fa-exclamation-triangle text-warning',
+        'info': 'fa-info-circle text-info'
+    };
+    toastIcon.className = 'fas ' + (icons[type] || icons['success']) + ' me-2';
+    
+    const toast = new bootstrap.Toast(toastEl);
+    toast.show();
+}
+
+// Refresh handled above via hard refresh button logic
+
+
+// Prediction display removed
+
+function refreshDashboardSummary() {
+    fetch('/api/dashboard-summary')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                updateAllDashboardCards(data);
+            }
+        })
+        .catch(error => console.error('Error refreshing dashboard summary:', error));
+}
+
+function updateSummaryCards(data) {
+    updateAllDashboardCards(data);
+}
+
+function updateAllDashboardCards(data) {
+    if (!data) {
+        console.error('updateAllDashboardCards: No data provided');
+        return;
+    }
+    
+    console.log('Updating dashboard cards with data:', data);
+    
+    try {
+        // Method 1: Use specific class selectors (most reliable)
+        // Total Spent card (bg-primary)
+        const totalSpentCard = document.querySelector('.card.bg-primary h2.display-6');
+        if (totalSpentCard && data.total_spent !== undefined && data.total_spent !== null) {
+            totalSpentCard.textContent = '₹' + parseFloat(data.total_spent).toFixed(2);
+            console.log('✓ Updated Total Spent:', data.total_spent);
+        } else {
+            console.warn('Total Spent card not found or data missing');
+        }
+        
+        const totalSpentText = document.querySelector('.card.bg-primary .card-text');
+        if (totalSpentText && data.budget_amount !== undefined && data.budget_amount !== null) {
+            totalSpentText.textContent = 'Out of ₹' + parseFloat(data.budget_amount).toFixed(2) + ' budget';
+            console.log('✓ Updated budget text:', data.budget_amount);
+        }
+        
+        // Remaining Budget card (bg-success)
+        const remainingBudgetCard = document.querySelector('.card.bg-success h2.display-6');
+        if (remainingBudgetCard && data.remaining_budget !== undefined && data.remaining_budget !== null) {
+            remainingBudgetCard.textContent = '₹' + parseFloat(data.remaining_budget).toFixed(2);
+            console.log('✓ Updated Remaining Budget:', data.remaining_budget);
+        } else {
+            console.warn('Remaining Budget card not found or data missing');
+        }
+        
+        const remainingPercentText = document.querySelector('.card.bg-success .card-text');
+        if (remainingPercentText && data.budget_amount !== undefined && data.remaining_budget !== undefined) {
+            const budget = parseFloat(data.budget_amount) || 0;
+            const remaining = parseFloat(data.remaining_budget) || 0;
+            const percent = budget > 0 ? ((remaining / budget) * 100).toFixed(1) : 0;
+            remainingPercentText.textContent = percent + '% of budget left';
+            console.log('✓ Updated remaining percent:', percent);
+        }
+        
+        // Daily Average card (bg-info)
+        const dailyAverageCard = document.querySelector('.card.bg-info h2.display-6');
+        if (dailyAverageCard && data.daily_average !== undefined && data.daily_average !== null) {
+            dailyAverageCard.textContent = '₹' + parseFloat(data.daily_average).toFixed(2);
+            console.log('✓ Updated Daily Average:', data.daily_average);
+        } else {
+            console.warn('Daily Average card not found or data missing');
+        }
+        
+        const daysText = document.querySelector('.card.bg-info .card-text');
+        if (daysText) {
+            const currentDate = new Date();
+            daysText.textContent = 'Based on ' + currentDate.getDate() + ' days';
+        }
+        
+        // Also update budget input field if it exists
+        const budgetInput = document.getElementById('monthlyBudgetInput');
+        if (budgetInput && data.budget_amount !== undefined && data.budget_amount !== null) {
+            budgetInput.value = parseFloat(data.budget_amount).toFixed(2);
+            console.log('✓ Updated budget input field:', data.budget_amount);
+        }
+        
+        // Update category distribution chart if it exists
+        if (data.category_data && Array.isArray(data.category_data)) {
+            try {
+                if (typeof updateCategoryChart === 'function') {
+                    updateCategoryChart(data.category_data);
+                }
+            } catch (e) {
+                console.warn('Failed to update category chart:', e);
+            }
+        }
+        
+        // Update spending trend chart if it exists
+        if (data.trend_data && Array.isArray(data.trend_data)) {
+            try {
+                if (typeof updateTrendChart === 'function') {
+                    updateTrendChart(data.trend_data);
+                }
+            } catch (e) {
+                console.warn('Failed to update trend chart:', e);
+            }
+        }
+        
+        console.log('Dashboard cards updated successfully');
+    } catch (error) {
+        console.error('Error in updateAllDashboardCards:', error);
+        console.error('Error details:', {
+            message: error.message,
+            stack: error.stack,
+            name: error.name
+        });
+        console.error('Data received:', data);
+        // Don't re-throw - just log the error so the refresh can continue
+    }
+}
+
+// Chart update functions (if charts exist)
+function updateCategoryChart(categoryData) {
+    // Find and update category chart if it exists
+    const chartCanvas = document.getElementById('categoryChart');
+    if (chartCanvas && window.categoryChart) {
+        try {
+            window.categoryChart.data.labels = categoryData.map(c => c.name);
+            window.categoryChart.data.datasets[0].data = categoryData.map(c => c.amount);
+            window.categoryChart.update();
+        } catch (e) {
+            console.warn('Error updating category chart:', e);
+        }
+    }
+}
+
+function updateTrendChart(trendData) {
+    // Find and update trend chart if it exists
+    const trendCanvas = document.getElementById('trendChart');
+    if (trendCanvas && window.trendChart) {
+        try {
+            window.trendChart.data.labels = trendData.map(d => {
+                const date = new Date(d.date);
+                return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            });
+            window.trendChart.data.datasets[0].data = trendData.map(d => d.amount);
+            window.trendChart.update();
+        } catch (e) {
+            console.warn('Error updating trend chart:', e);
+        }
+    }
+}
+
+// Predictions UI removed
+
+function clearCharts() {
+    // Clear category chart - check if chart exists and has data property
+    try {
+        if (window.categoryChart && window.categoryChart.data) {
+            if (window.categoryChart.data.datasets && window.categoryChart.data.datasets.length > 0) {
+                window.categoryChart.data.labels = [];
+                window.categoryChart.data.datasets[0].data = [];
+                window.categoryChart.update();
+            }
+        }
+    } catch (e) {
+        console.warn('Error clearing category chart:', e);
+    }
+    
+    // Clear trend chart - check if chart exists and has data property
+    try {
+        if (window.trendChart && window.trendChart.data) {
+            if (window.trendChart.data.datasets && window.trendChart.data.datasets.length > 0) {
+                window.trendChart.data.labels = [];
+                window.trendChart.data.datasets[0].data = [];
+                window.trendChart.update();
+            }
+        }
+    } catch (e) {
+        console.warn('Error clearing trend chart:', e);
+    }
+}
+
+function updateCategoryChart(categoryData) {
+    // Find and update category chart if it exists
+    const chartCanvas = document.getElementById('categoryChart');
+    if (chartCanvas && window.categoryChart) {
+        // Update chart data
+        window.categoryChart.data.labels = categoryData.map(c => c.name);
+        window.categoryChart.data.datasets[0].data = categoryData.map(c => c.amount);
+        window.categoryChart.update();
+    }
+}
+
+function updateTrendChart(trendData) {
+    // Find and update trend chart if it exists
+    const trendCanvas = document.getElementById('trendChart');
+    if (trendCanvas && window.trendChart) {
+        // Update chart data
+        window.trendChart.data.labels = trendData.map(d => {
+            const date = new Date(d.date);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        });
+        window.trendChart.data.datasets[0].data = trendData.map(d => d.amount);
+        window.trendChart.update();
+    }
+}
+
+// Save monthly budget
+const saveBudgetBtn = document.getElementById('saveBudgetBtn');
+const monthlyBudgetInput = document.getElementById('monthlyBudgetInput');
+
+if (saveBudgetBtn && monthlyBudgetInput) {
+    saveBudgetBtn.addEventListener('click', function() {
+        const budget = parseFloat(monthlyBudgetInput.value);
+        
+        if (!budget || budget <= 0) {
+            showToast('Error', 'Please enter a valid budget amount', 'error');
+            return;
+        }
+        
+        saveBudgetBtn.disabled = true;
+        saveBudgetBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Saving...';
+        
+        fetch('/api/save-monthly-budget', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({monthly_budget: budget})
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('Success', 'Budget saved successfully!', 'success');
+                // Refresh entire dashboard to update all values
+                refreshAllPredictions();
+            } else {
+                showToast('Error', data.message || 'Failed to save budget', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error saving budget:', error);
+            showToast('Error', 'Failed to save budget', 'error');
+        })
+        .finally(() => {
+            saveBudgetBtn.disabled = false;
+            saveBudgetBtn.innerHTML = '<i class="fas fa-save me-2"></i>Save Budget';
+        });
+    });
+}
+
+if (refreshPredictionsBtn) {
+    refreshPredictionsBtn.addEventListener('click', refreshAllPredictions);
+}
+
+if (refreshPredictionBtn) {
+    refreshPredictionBtn.addEventListener('click', function() {
+        loadPredictionData();
+        showToast('Info', 'Refreshing predictions...', 'info');
+    });
+}
+
+// Refresh prediction data
+// Refresh button removed
+</script>
+{% endblock %}
+// Personalized Advice (client-side Gemini call)
+const adviceBtn = document.getElementById('getAdviceBtn');
+if (adviceBtn) {
+    adviceBtn.addEventListener('click', async function() {
+        const box = document.getElementById('llmAdviceCard');
+        if (box) box.innerHTML = '<div class="text-muted">Generating advice...</div>';
+        try {
+            const headers = {'Content-Type':'application/json'};
+            if (window.GEMINI_API_KEY) headers['x-api-key'] = window.GEMINI_API_KEY;
+            const resp = await fetch('/api/llm-advice', { method: 'POST', headers });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            if (!data.success) throw new Error(data.message || 'LLM error');
+            const a = data.result || {};
+            const catWarn = a.category_warnings || {};
+            const suggestions = Array.isArray(a.suggestions) ? a.suggestions : [];
+            box.innerHTML = `
+                <div class="card border-info">
+                    <div class="card-body">
+                        <h6 class="text-info">Overall Summary</h6>
+                        <p>${a.overall_summary || ''}</p>
+                        <h6 class="text-info">Risk Explanation</h6>
+                        <p>${a.risk_explanation || ''}</p>
+                        <h6 class="text-info">Category Warnings</h6>
+                        <ul class="mb-2">
+                            <li>Food: ${catWarn.food || ''}</li>
+                            <li>Travel: ${catWarn.travel || ''}</li>
+                            <li>Shopping: ${catWarn.shopping || ''}</li>
+                            <li>Bills: ${catWarn.bills || ''}</li>
+                            <li>Others: ${catWarn.others || ''}</li>
+                        </ul>
+                        <h6 class="text-info">Suggestions</h6>
+                        <ul>${suggestions.map(s => `<li>${s}</li>`).join('')}</ul>
+                        <h6 class="text-info">Action Plan</h6>
+                        <p>${a.action_plan || ''}</p>
+                    </div>
+                </div>`;
+        } catch (err) {
+            if (box) box.innerHTML = 'Failed to get advice';
+            console.error(err);
+        }
+    });
+}

@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+
+{% block title %}Add Expense - Expense Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-plus-circle me-2"></i>Add New Expense
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('add_expense') }}" id="expenseForm">
+                    <div class="mb-3">
+                        <label for="amount" class="form-label">Amount <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input type="number" class="form-control" id="amount" name="amount" 
+                                   step="0.01" min="0.01" required placeholder="0.00">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="category" class="form-label">Category <span class="text-danger">*</span></label>
+                        <select class="form-select" id="category" name="category" required>
+                            <option value="" selected disabled>Select a category</option>
+                            <option value="Food">Food & Dining</option>
+                            <option value="Travel">Travel & Transportation</option>
+                            <option value="Shopping">Shopping</option>
+                            <option value="Bills">Bills & Utilities</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="date" class="form-label">Date <span class="text-danger">*</span></label>
+                        <input type="date" class="form-control" id="date" name="date" 
+                               value="{{ now.strftime('%Y-%m-%d') }}" required>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="description" class="form-label">Description (Optional)</label>
+                        <textarea class="form-control" id="description" name="description" 
+                                 rows="3" placeholder="Add a note about this expense"></textarea>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary me-md-2">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Save Expense
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Quick Add Section -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-bolt me-2"></i>Quick Add Common Expenses
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6 col-md-3">
+                        <button class="btn btn-outline-primary w-100 quick-amount" data-amount="50">
+                            ₹50
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button class="btn btn-outline-primary w-100 quick-amount" data-amount="100">
+                            ₹100
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button class="btn btn-outline-primary w-100 quick-amount" data-amount="200">
+                            ₹200
+                        </button>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button class="btn btn-outline-primary w-100 quick-amount" data-amount="500">
+                            ₹500
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-12">
+                        <div class="btn-group w-100" role="group">
+                            <button type="button" class="btn btn-sm btn-outline-success quick-category" data-category="Food">
+                                <i class="fas fa-utensils me-1"></i> Food
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-info quick-category" data-category="Travel">
+                                <i class="fas fa-car me-1"></i> Travel
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-warning quick-category" data-category="Shopping">
+                                <i class="fas fa-shopping-bag me-1"></i> Shopping
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger quick-category" data-category="Bills">
+                                <i class="fas fa-file-invoice-dollar me-1"></i> Bills
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Budget Summary -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-chart-pie me-2"></i>Budget Overview
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Monthly Budget</span>
+                        <strong>₹{{ "%.2f"|format(budget.total_budget) }}</strong>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        {% set progress = (total_spent / budget.total_budget * 100)|round|int if budget.total_budget > 0 else 0 %}
+                        <div class="progress-bar bg-{{ 'success' if progress < 60 else 'warning' if progress < 90 else 'danger' }}" 
+                             role="progressbar" 
+                             style="width: {{ progress }}%" 
+                             aria-valuenow="{{ progress }}" 
+                             aria-valuemin="0" 
+                             aria-valuemax="100">
+                        </div>
+                    </div>
+                    <div class="text-end mt-1">
+                        <small class="text-muted">{{ progress }}% of budget used</small>
+                    </div>
+                </div>
+                
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Spent this month:</span>
+                    <strong class="text-danger">₹{{ "%.2f"|format(total_spent) }}</strong>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Remaining:</span>
+                    <strong class="text-success">₹{{ "%.2f"|format(budget.total_budget - total_spent) }}</strong>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>Daily average:</span>
+                    <strong>₹{{ "%.2f"|format(total_spent / now.day) }}</strong>
+                </div>
+                
+                <hr>
+                
+                <a href="{{ url_for('set_budget') }}" class="btn btn-outline-primary btn-sm w-100">
+                    <i class="fas fa-edit me-1"></i> Edit Budget
+                </a>
+            </div>
+        </div>
+        
+        <!-- Recent Expenses -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="card-title mb-0">
+                    <i class="fas fa-history me-2"></i>Recent Expenses
+                </h6>
+            </div>
+            <div class="list-group list-group-flush">
+                {% if recent_expenses %}
+                    {% for expense in recent_expenses %}
+                    <div class="list-group-item list-group-item-action">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1">
+                                <span class="badge bg-{{ 'primary' if expense.category == 'Food' else 'success' if expense.category == 'Travel' else 'info' if expense.category == 'Shopping' else 'warning' if expense.category == 'Bills' else 'secondary' }} me-2">
+                                    {{ expense.category[:1] }}
+                                </span>
+                                {{ expense.description|default('No description', true)|truncate(20) }}
+                            </h6>
+                            <small class="text-muted">{{ expense.date.strftime('%b %d') }}</small>
+                        </div>
+                        <p class="mb-1">
+                            <span class="fw-bold">₹{{ "%.2f"|format(expense.amount) }}</span>
+                            {% if expense.description %}
+                            <small class="text-muted ms-2">{{ expense.description|truncate(30) }}</small>
+                            {% endif %}
+                        </p>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="list-group-item text-center text-muted py-4">
+                        <i class="fas fa-inbox fa-2x mb-2"></i>
+                        <p class="mb-0">No recent expenses</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Set today's date as default
+const today = new Date();
+document.getElementById('date').valueAsDate = today;
+
+// Quick amount buttons
+document.querySelectorAll('.quick-amount').forEach(button => {
+    button.addEventListener('click', function() {
+        document.getElementById('amount').value = this.dataset.amount;
+    });
+});
+
+// Quick category buttons
+document.querySelectorAll('.quick-category').forEach(button => {
+    button.addEventListener('click', function() {
+        document.getElementById('category').value = this.dataset.category;
+    });
+});
+
+// Toast notification function (if not already defined)
+function showToast(title, message, type = 'success') {
+    const toastEl = document.getElementById('toastNotification');
+    if (!toastEl) return;
+    
+    const toastTitle = document.getElementById('toastTitle');
+    const toastMessage = document.getElementById('toastMessage');
+    const toastIcon = document.getElementById('toastIcon');
+    
+    if (toastTitle) toastTitle.textContent = title;
+    if (toastMessage) toastMessage.textContent = message;
+    
+    const icons = {
+        'success': 'fa-check-circle text-success',
+        'error': 'fa-exclamation-circle text-danger',
+        'warning': 'fa-exclamation-triangle text-warning',
+        'info': 'fa-info-circle text-info'
+    };
+    if (toastIcon) toastIcon.className = 'fas ' + (icons[type] || icons['success']) + ' me-2';
+    
+    const toast = new bootstrap.Toast(toastEl);
+    toast.show();
+}
+
+// Form submission with AJAX
+const form = document.getElementById('expenseForm');
+form.addEventListener('submit', function(e) {
+    e.preventDefault(); // Prevent default form submission
+    
+    const amount = parseFloat(document.getElementById('amount').value);
+    const category = document.getElementById('category').value;
+    const date = document.getElementById('date').value;
+    const description = document.getElementById('description').value;
+    
+    if (isNaN(amount) || amount <= 0) {
+        showToast('Error', 'Please enter a valid amount greater than 0.', 'error');
+        return false;
+    }
+    
+    if (!category) {
+        showToast('Error', 'Please select a category.', 'error');
+        return false;
+    }
+    
+    if (!date) {
+        showToast('Error', 'Please select a date.', 'error');
+        return false;
+    }
+    
+    // Show loading state
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Saving...';
+    
+    // Submit via AJAX
+    const formData = new FormData(form);
+    fetch(form.action, {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => {
+        if (response.redirected) {
+            // Success - redirect to dashboard
+            showToast('Success', 'Expense added successfully!', 'success');
+            // Set flag to refresh dashboard on load
+            sessionStorage.setItem('expenseAdded', 'true');
+            setTimeout(() => {
+                window.location.href = (response.url || '/dashboard') + '?refreshed=true';
+            }, 1000);
+        } else {
+            return response.text().then(text => {
+                throw new Error('Failed to add expense');
+            });
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('Error', 'Failed to add expense. Please try again.', 'error');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnText;
+    });
+});
+
+// Auto-format amount input
+document.getElementById('amount').addEventListener('blur', function() {
+    const value = parseFloat(this.value);
+    if (!isNaN(value) && value > 0) {
+        this.value = value.toFixed(2);
+    }
+});
+</script>
+{% endblock %}
